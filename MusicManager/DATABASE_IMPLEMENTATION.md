@@ -41,8 +41,7 @@ To use the "Scan Default Folder" feature:
 #### Adding Tracks
 ```csharp
 // Tracks are automatically saved when using:
-musicLibrary.AddTrack(track);        // Single track
-musicLibrary.AddTracks(tracks);      // Multiple tracks (uses transaction)
+await musicLibrary.AddTracksAsync(tracks);   // Uses one transaction
 ```
 
 #### Loading Tracks
@@ -109,14 +108,14 @@ CREATE TABLE ScanLocations (
 ## Technical Details
 
 ### Dependencies
-- **Microsoft.Data.Sqlite** (version 10.0.3): Official Microsoft SQLite provider for .NET
+- **Microsoft.Data.Sqlite** (version 10.0.16): Official Microsoft SQLite provider for .NET
 
 ### File Locations
 - **Database**: `%AppData%\MusicManager\music.db`
 - **Settings**: `%AppData%\MusicManager\settings.json`
 
 ### Classes Modified
-- `Form1.cs`: Added menu handlers and scan functionality
+- `MainWindow.xaml.cs`: Added menu handlers and scan functionality
 - `MusicLibrary.cs`: Integrated with database for CRUD operations
 - `MusicDatabase.cs`: New class handling all database operations
 

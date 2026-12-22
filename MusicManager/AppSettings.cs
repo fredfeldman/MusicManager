@@ -12,6 +12,8 @@ namespace MusicManager
         public string DefaultMusicFolder { get; set; } = string.Empty;
         public int DefaultVolume { get; set; } = 50;
         public bool RememberLastPosition { get; set; } = true;
+        public string? LastTrackPath { get; set; }
+        public double LastPositionSeconds { get; set; }
 
         public static AppSettings Load()
         {
@@ -20,7 +22,10 @@ namespace MusicManager
                 if (File.Exists(SettingsPath))
                 {
                     var json = File.ReadAllText(SettingsPath);
-                    return JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+                    var settings = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+                    settings.DefaultMusicFolder ??= string.Empty;
+                    settings.DefaultVolume = Math.Clamp(settings.DefaultVolume, 0, 100);
+                    return settings;
                 }
             }
             catch
