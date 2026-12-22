@@ -2,7 +2,7 @@
 
 > ⚠️ **Status: Early Development** — Features are incomplete and subject to change.
 
-A Windows desktop application for managing and playing a local music collection, built with .NET 8 and Windows Forms.
+A Windows desktop application for managing and playing a local music collection, built with .NET 10, WPF and [WPF UI](https://github.com/lepoco/wpfui).
 
 ## Features (Current)
 
@@ -11,11 +11,12 @@ A Windows desktop application for managing and playing a local music collection,
 - **Folder Scanning** — Scan a folder (and subfolders) to import music files into the library
 - **Default Folder Scan** — One-click scan of a configured default music folder
 - **Rescan Library** — Rescan all previously added locations to pick up new files
-- **Cleanup Missing Files** — Remove database entries for files that no longer exist on disk
+- **Cleanup Missing Files** — Remove database entries for files that no longer exist on disk (tracks on disconnected drives are kept)
 - **Search** — Filter the track list in real time by title, artist, album, or genre
 - **Playback** — Play, pause, and stop tracks using the Windows MCI audio engine
 - **Volume Control** — Adjust playback volume with a track bar
 - **Position Seeking** — Scrub through a track using the position track bar
+- **Light and Dark Theme** — Follows the Windows theme
 - **Preferences** — Configure default music folder, volume, and playback options
 
 ## Supported File Formats
@@ -33,7 +34,7 @@ A Windows desktop application for managing and playing a local music collection,
 ### Prerequisites
 
 - Windows 10 or later
-- [.NET 8 Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (the .NET 10 SDK to build from source)
 
 ### Build from Source
 
@@ -55,16 +56,26 @@ dotnet run --project MusicManager
 
 ```
 MusicManager/
-├── Form1.cs / Form1.Designer.cs   # Main application window
-├── MusicDatabase.cs               # SQLite database access layer
-├── MusicLibrary.cs                # In-memory library with database integration
-├── MusicScanner.cs                # Scans folders and creates MusicTrack objects
-├── MusicTrack.cs                  # Track data model
-├── AudioPlayer.cs                 # Playback via Windows MCI (winmm.dll)
-├── PreferencesForm.cs             # Preferences dialog
-├── AppSettings.cs                 # JSON-based settings persistence
-└── MusicManager.csproj            # Project file (.NET 8, Windows Forms)
+├── App.xaml / App.xaml.cs           # Startup and WPF UI theme
+├── MainWindow.xaml / .xaml.cs       # Main application window
+├── PreferencesWindow.xaml / .xaml.cs # Preferences dialog
+├── NavigationNode.cs                # Entry in the library tree
+├── MusicDatabase.cs                 # SQLite database access layer
+├── MusicLibrary.cs                  # In-memory library with database integration
+├── MusicScanner.cs                  # Scans folders and creates MusicTrack objects
+├── MusicTrack.cs                    # Track data model
+├── AudioPlayer.cs                   # Playback via Windows MCI (winmm.dll)
+├── AppSettings.cs                   # JSON-based settings persistence
+└── MusicManager.csproj              # Project file (.NET 10, WPF)
 ```
+
+## Keyboard Shortcuts
+
+| Key | Action |
+|-----|--------|
+| `Enter` | Play the selected track |
+| `Ctrl+Space` | Play / pause |
+| `Ctrl+F` | Search |
 
 ## Data Storage
 
@@ -77,7 +88,8 @@ MusicManager/
 
 | Package | Version | Purpose |
 |---------|---------|---------|
-| [Microsoft.Data.Sqlite](https://www.nuget.org/packages/Microsoft.Data.Sqlite) | 10.0.3 | SQLite database access |
+| [Microsoft.Data.Sqlite](https://www.nuget.org/packages/Microsoft.Data.Sqlite) | 10.0.16 | SQLite database access |
+| [WPF-UI](https://www.nuget.org/packages/WPF-UI) | 4.3.0 | Fluent controls and theme |
 
 ## Planned Features
 

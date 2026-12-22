@@ -2,10 +2,9 @@ using Microsoft.Data.Sqlite;
 
 namespace MusicManager
 {
-    public class MusicDatabase : IDisposable
+    public class MusicDatabase
     {
         private readonly string connectionString;
-        private SqliteConnection? connection;
 
         public MusicDatabase()
         {
@@ -72,38 +71,6 @@ namespace MusicManager
                     LastScanned TEXT
                 );
             ";
-            command.ExecuteNonQuery();
-        }
-
-        public void AddOrUpdateTrack(MusicTrack track)
-        {
-            using var connection = new SqliteConnection(connectionString);
-            connection.Open();
-
-            var command = connection.CreateCommand();
-            command.CommandText = @"
-                INSERT INTO Tracks (FilePath, Title, Artist, Album, Genre, Year, TrackNumber, Duration, DateAdded)
-                VALUES (@FilePath, @Title, @Artist, @Album, @Genre, @Year, @TrackNumber, @Duration, @DateAdded)
-                ON CONFLICT(FilePath) DO UPDATE SET
-                    Title = @Title,
-                    Artist = @Artist,
-                    Album = @Album,
-                    Genre = @Genre,
-                    Year = @Year,
-                    TrackNumber = @TrackNumber,
-                    Duration = @Duration
-            ";
-
-            command.Parameters.AddWithValue("@FilePath", track.FilePath);
-            command.Parameters.AddWithValue("@Title", track.Title ?? string.Empty);
-            command.Parameters.AddWithValue("@Artist", track.Artist ?? string.Empty);
-            command.Parameters.AddWithValue("@Album", track.Album ?? string.Empty);
-            command.Parameters.AddWithValue("@Genre", track.Genre ?? string.Empty);
-            command.Parameters.AddWithValue("@Year", track.Year);
-            command.Parameters.AddWithValue("@TrackNumber", track.TrackNumber);
-            command.Parameters.AddWithValue("@Duration", (long)track.Duration.TotalSeconds);
-            command.Parameters.AddWithValue("@DateAdded", DateTime.Now.ToString("o"));
-
             command.ExecuteNonQuery();
         }
 
@@ -187,43 +154,22 @@ namespace MusicManager
             return tracks;
         }
 
-        public void RemoveTrack(string filePath)
+        public void RemoveTracks(IEnumerable<string> filePaths)
         {
             using var connection = new SqliteConnection(connectionString);
             connection.Open();
 
-            var command = connection.CreateCommand();
-            command.CommandText = "DELETE FROM Tracks WHERE FilePath = @FilePath";
-            command.Parameters.AddWithValue("@FilePath", filePath);
-            command.ExecuteNonQuery();
-        }
-
-        public void RemoveMissingTracks()
-        {
-            using var connection = new SqliteConnection(connectionString);
-            connection.Open();
-
-            var command = connection.CreateCommand();
-            command.CommandText = "SELECT FilePath FROM Tracks";
-
-            var tracksToRemove = new List<string>();
-
-            using (var reader = command.ExecuteReader())
+            using var transaction = connection.BeginTransaction();
+            foreach (var filePath in filePaths)
             {
-                while (reader.Read())
-                {
-                    var filePath = reader.GetString(0);
-                    if (!File.Exists(filePath))
-                    {
-                        tracksToRemove.Add(filePath);
-                    }
-                }
+                var command = connection.CreateCommand();
+                command.Transaction = transaction;
+                command.CommandText = "DELETE FROM Tracks WHERE FilePath = @FilePath";
+                command.Parameters.AddWithValue("@FilePath", filePath);
+                command.ExecuteNonQuery();
             }
 
-            foreach (var filePath in tracksToRemove)
-            {
-                RemoveTrack(filePath);
-            }
+            transaction.Commit();
         }
 
         public void UpdatePlayCount(string filePath)
@@ -275,21 +221,6 @@ namespace MusicManager
             }
 
             return locations;
-        }
-
-        public int GetTrackCount()
-        {
-            using var connection = new SqliteConnection(connectionString);
-            connection.Open();
-
-            var command = connection.CreateCommand();
-            command.CommandText = "SELECT COUNT(*) FROM Tracks";
-            return Convert.ToInt32(command.ExecuteScalar());
-        }
-
-        public void Dispose()
-        {
-            connection?.Dispose();
         }
     }
 }

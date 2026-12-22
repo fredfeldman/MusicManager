@@ -1,0 +1,195 @@
+<ui:FluentWindow x:Class="MusicManager.MainWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:local="clr-namespace:MusicManager"
+                 Title="Music Manager"
+                 Width="1200" Height="720"
+                 MinWidth="720" MinHeight="480"
+                 WindowStartupLocation="CenterScreen"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="Mica"
+                 Closing="Window_Closing">
+    <Window.CommandBindings>
+        <CommandBinding Command="{x:Static local:MainWindow.FocusSearchCommand}" Executed="FocusSearch_Executed" />
+        <CommandBinding Command="{x:Static local:MainWindow.PlayPauseCommand}" Executed="PlayPause_Executed" />
+    </Window.CommandBindings>
+    <Window.InputBindings>
+        <KeyBinding Key="F" Modifiers="Control" Command="{x:Static local:MainWindow.FocusSearchCommand}" />
+        <KeyBinding Key="Space" Modifiers="Control" Command="{x:Static local:MainWindow.PlayPauseCommand}" />
+    </Window.InputBindings>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Title="Music Manager" />
+
+        <!-- Menu and search -->
+        <Grid Grid.Row="1" Margin="12,0,12,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Menu VerticalAlignment="Center" Background="Transparent">
+                <MenuItem Header="_File">
+                    <MenuItem x:Name="AddFolderMenuItem" Header="Add _Folder..." Click="AddFolder_Click" />
+                    <MenuItem x:Name="AddFilesMenuItem" Header="Add F_iles..." Click="AddFiles_Click" />
+                    <MenuItem x:Name="ScanDefaultMenuItem" Header="_Scan Default Folder" Click="ScanDefaultFolder_Click" />
+                    <Separator />
+                    <MenuItem x:Name="RescanMenuItem" Header="_Rescan Library" Click="RescanLibrary_Click" />
+                    <MenuItem x:Name="CleanupMenuItem" Header="_Cleanup Missing Files..." Click="CleanupMissingFiles_Click" />
+                    <Separator />
+                    <MenuItem Header="_Preferences..." Click="Preferences_Click" />
+                    <Separator />
+                    <MenuItem Header="E_xit" Click="Exit_Click" />
+                </MenuItem>
+            </Menu>
+            <ui:TextBox x:Name="SearchBox" Grid.Column="1" Margin="12,0,0,0"
+                        HorizontalAlignment="Right" Width="360" VerticalAlignment="Center"
+                        Icon="{ui:SymbolIcon Search24}"
+                        PlaceholderText="Search title, artist, album or genre"
+                        ToolTip="Search (Ctrl+F)"
+                        AutomationProperties.Name="Search"
+                        TextChanged="SearchBox_TextChanged" />
+        </Grid>
+
+        <!-- Library -->
+        <Grid Grid.Row="2" Margin="12,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="240" MinWidth="140" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" MinWidth="300" />
+            </Grid.ColumnDefinitions>
+
+            <TreeView x:Name="LibraryTree"
+                      AutomationProperties.Name="Library"
+                      VirtualizingPanel.IsVirtualizing="True"
+                      VirtualizingPanel.VirtualizationMode="Recycling"
+                      SelectedItemChanged="LibraryTree_SelectedItemChanged">
+                <TreeView.ItemContainerStyle>
+                    <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                        <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                    </Style>
+                </TreeView.ItemContainerStyle>
+                <TreeView.ItemTemplate>
+                    <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                        <TextBlock Text="{Binding Name}" />
+                    </HierarchicalDataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
+
+            <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Center" Background="Transparent" />
+
+            <ui:DataGrid x:Name="TrackGrid" Grid.Column="2"
+                         AutomationProperties.Name="Tracks"
+                         AutoGenerateColumns="False"
+                         IsReadOnly="True"
+                         CanUserAddRows="False"
+                         CanUserDeleteRows="False"
+                         HeadersVisibility="Column"
+                         SelectionMode="Single"
+                         SelectionUnit="FullRow"
+                         EnableRowVirtualization="True"
+                         HorizontalScrollBarVisibility="Disabled"
+                         MouseDoubleClick="TrackGrid_MouseDoubleClick"
+                         PreviewKeyDown="TrackGrid_PreviewKeyDown">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="2*" />
+                    <DataGridTextColumn Header="Artist" Binding="{Binding Artist}" Width="1.3*" />
+                    <DataGridTextColumn Header="Album" Binding="{Binding Album}" Width="1.3*" />
+                    <DataGridTextColumn Header="Genre" Binding="{Binding Genre}" Width="*" />
+                    <DataGridTextColumn Header="Duration" Binding="{Binding DurationText}" SortMemberPath="Duration" Width="100" />
+                </DataGrid.Columns>
+            </ui:DataGrid>
+
+            <!-- Shown when the list has nothing in it -->
+            <StackPanel x:Name="EmptyState" Grid.Column="2" Visibility="Collapsed"
+                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ui:SymbolIcon Symbol="MusicNote224" FontSize="48" HorizontalAlignment="Center" />
+                <TextBlock x:Name="EmptyStateText" Margin="0,12" FontSize="16" HorizontalAlignment="Center"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                <ui:Button x:Name="EmptyStateButton" Content="Add your music folder" Appearance="Primary"
+                           Icon="{ui:SymbolIcon FolderAdd24}" HorizontalAlignment="Center" Click="AddFolder_Click" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Player -->
+        <Border Grid.Row="3" Margin="12,8,12,0" Padding="16,12" CornerRadius="8" BorderThickness="1"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <ui:Button x:Name="PlayPauseButton" Appearance="Primary" Icon="{ui:SymbolIcon Play24}"
+                               Width="44" Height="44" CornerRadius="22" FontSize="20"
+                               ToolTip="Play (Ctrl+Space)" AutomationProperties.Name="Play"
+                               Click="PlayPause_Click" />
+                    <ui:Button x:Name="StopButton" Icon="{ui:SymbolIcon Stop24}" Margin="8,0,0,0"
+                               Width="36" Height="36" IsEnabled="False"
+                               ToolTip="Stop" AutomationProperties.Name="Stop"
+                               Click="Stop_Click" />
+                </StackPanel>
+
+                <Grid Grid.Column="1" Margin="20,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="CurrentTrackText" Grid.ColumnSpan="3" Text="No track loaded"
+                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <TextBlock x:Name="PositionText" Grid.Row="1" Text="0:00" MinWidth="40" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <Slider x:Name="PositionSlider" Grid.Row="1" Grid.Column="1" Margin="8,0" VerticalAlignment="Center"
+                            IsEnabled="False" IsMoveToPointEnabled="True" SmallChange="5" LargeChange="30"
+                            AutomationProperties.Name="Playback position"
+                            Thumb.DragStarted="PositionSlider_DragStarted"
+                            Thumb.DragCompleted="PositionSlider_DragCompleted"
+                            ValueChanged="PositionSlider_ValueChanged" />
+                    <TextBlock x:Name="DurationText" Grid.Row="1" Grid.Column="2" Text="0:00" MinWidth="40"
+                               TextAlignment="Right" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </Grid>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ui:SymbolIcon Symbol="Speaker224" FontSize="20" Margin="0,0,8,0" />
+                    <Slider x:Name="VolumeSlider" Width="120" Maximum="100" VerticalAlignment="Center"
+                            IsMoveToPointEnabled="True" SmallChange="5" LargeChange="10"
+                            AutoToolTipPlacement="TopLeft"
+                            AutomationProperties.Name="Volume"
+                            ValueChanged="VolumeSlider_ValueChanged" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Status -->
+        <DockPanel Grid.Row="4" Margin="16,6,16,8" MinHeight="24">
+            <TextBlock x:Name="TrackCountText" DockPanel.Dock="Right" VerticalAlignment="Center"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            <StackPanel x:Name="BusyPanel" DockPanel.Dock="Left" Orientation="Horizontal" Visibility="Collapsed">
+                <ui:ProgressRing IsIndeterminate="True" Width="16" Height="16" Margin="0,0,8,0" />
+                <ui:Button x:Name="CancelButton" Content="Cancel" Padding="8,2" Margin="0,0,8,0" Click="Cancel_Click" />
+            </StackPanel>
+            <TextBlock x:Name="StatusText" Text="Ready" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       AutomationProperties.LiveSetting="Polite"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+        </DockPanel>
+    </Grid>
+</ui:FluentWindow>

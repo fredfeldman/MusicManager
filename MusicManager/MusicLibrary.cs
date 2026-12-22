@@ -1,101 +1,89 @@
-using System.Collections.ObjectModel;
-
 namespace MusicManager
 {
+    /// <summary>The in-memory library. Changes are saved on a background thread; call from the UI thread.</summary>
     public class MusicLibrary
     {
-        public ObservableCollection<MusicTrack> Tracks { get; set; }
-        public List<string> Playlists { get; set; }
         private readonly MusicDatabase database;
+        private readonly List<MusicTrack> tracks;
+
+        public IReadOnlyList<MusicTrack> Tracks => tracks;
 
         public MusicLibrary(MusicDatabase db)
         {
             database = db;
-            Tracks = new ObservableCollection<MusicTrack>();
-            Playlists = new List<string>();
-            LoadTracksFromDatabase();
+            tracks = db.GetAllTracks();
+            SortTracks();
         }
 
-        public void LoadTracksFromDatabase()
+        public async Task AddTracksAsync(IReadOnlyCollection<MusicTrack> newTracks)
         {
-            Tracks.Clear();
-            var tracks = database.GetAllTracks();
-            foreach (var track in tracks)
+            await Task.Run(() => database.AddTracks(newTracks));
+
+            // The last entry wins, so overlapping scan folders do not create duplicates.
+            var byPath = tracks.ToDictionary(t => t.FilePath);
+            foreach (var track in newTracks)
             {
-                Tracks.Add(track);
+                byPath[track.FilePath] = track;
             }
+
+            tracks.Clear();
+            tracks.AddRange(byPath.Values);
+            SortTracks();
         }
 
-        public void AddTrack(MusicTrack track)
+        public async Task RemoveTracksAsync(IReadOnlyCollection<MusicTrack> tracksToRemove)
         {
-            database.AddOrUpdateTrack(track);
-
-            var existingTrack = Tracks.FirstOrDefault(t => t.FilePath == track.FilePath);
-            if (existingTrack != null)
-            {
-                Tracks.Remove(existingTrack);
-            }
-            Tracks.Add(track);
+            var paths = tracksToRemove.Select(t => t.FilePath).ToHashSet();
+            await Task.Run(() => database.RemoveTracks(paths));
+            tracks.RemoveAll(t => paths.Contains(t.FilePath));
         }
 
-        public void AddTracks(IEnumerable<MusicTrack> tracks)
+        /// <summary>
+        /// Finds tracks whose file is gone. Tracks on a drive or share that is not available right now
+        /// are only counted, because their files probably still exist.
+        /// </summary>
+        public Task<(List<MusicTrack> Missing, int Unavailable)> FindMissingTracksAsync()
         {
-            database.AddTracks(tracks);
-
-            foreach (var track in tracks)
+            var snapshot = tracks.ToList();
+            return Task.Run(() =>
             {
-                var existingTrack = Tracks.FirstOrDefault(t => t.FilePath == track.FilePath);
-                if (existingTrack != null)
+                var missing = new List<MusicTrack>();
+                var unavailable = 0;
+                var availableRoots = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+
+                foreach (var track in snapshot)
                 {
-                    Tracks.Remove(existingTrack);
+                    var root = Path.GetPathRoot(track.FilePath) ?? string.Empty;
+                    if (!availableRoots.TryGetValue(root, out var isAvailable))
+                    {
+                        availableRoots[root] = isAvailable = Directory.Exists(root);
+                    }
+
+                    if (!isAvailable)
+                        unavailable++;
+                    else if (!File.Exists(track.FilePath))
+                        missing.Add(track);
                 }
-                Tracks.Add(track);
-            }
-        }
 
-        public void RemoveTrack(MusicTrack track)
-        {
-            database.RemoveTrack(track.FilePath);
-            Tracks.Remove(track);
-        }
-
-        public void RemoveMissingTracks()
-        {
-            database.RemoveMissingTracks();
-            LoadTracksFromDatabase();
-        }
-
-        public IEnumerable<MusicTrack> SearchTracks(string searchText)
-        {
-            if (string.IsNullOrWhiteSpace(searchText))
-                return Tracks;
-
-            searchText = searchText.ToLower();
-            return Tracks.Where(t =>
-                t.Title.ToLower().Contains(searchText) ||
-                t.Artist.ToLower().Contains(searchText) ||
-                t.Album.ToLower().Contains(searchText) ||
-                t.Genre.ToLower().Contains(searchText));
-        }
-
-        public IEnumerable<string> GetArtists()
-        {
-            return Tracks.Select(t => t.Artist).Distinct().OrderBy(a => a);
-        }
-
-        public IEnumerable<string> GetAlbums()
-        {
-            return Tracks.Select(t => t.Album).Distinct().OrderBy(a => a);
-        }
-
-        public IEnumerable<string> GetGenres()
-        {
-            return Tracks.Select(t => t.Genre).Distinct().OrderBy(g => g);
+                return (missing, unavailable);
+            });
         }
 
         public void UpdatePlayCount(string filePath)
         {
             database.UpdatePlayCount(filePath);
+        }
+
+        private void SortTracks()
+        {
+            var sorted = tracks
+                .OrderBy(t => t.Artist, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(t => t.Album, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(t => t.TrackNumber)
+                .ThenBy(t => t.Title, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+            tracks.Clear();
+            tracks.AddRange(sorted);
         }
     }
 }

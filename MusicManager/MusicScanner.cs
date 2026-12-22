@@ -1,79 +1,68 @@
+using System.Diagnostics;
+
 namespace MusicManager
 {
-    public class MusicScanner
+    public static class MusicScanner
     {
-        private static readonly string[] SupportedExtensions = { ".mp3", ".wav", ".wma", ".m4a", ".aac" };
+        private static readonly HashSet<string> SupportedExtensions =
+            new(StringComparer.OrdinalIgnoreCase) { ".mp3", ".wav", ".wma", ".m4a", ".aac" };
 
-        public static List<MusicTrack> ScanFolder(string folderPath, IProgress<string>? progress = null)
+        private static readonly EnumerationOptions ScanOptions = new()
         {
-            List<MusicTrack> tracks = new List<MusicTrack>();
+            RecurseSubdirectories = true,
+            // One protected subfolder must not abort the whole scan.
+            IgnoreInaccessible = true,
+            AttributesToSkip = FileAttributes.None
+        };
 
-            if (!Directory.Exists(folderPath))
-                return tracks;
+        /// <summary>Finds the music files below a folder. Safe to call on a background thread.</summary>
+        public static List<MusicTrack> ScanFolder(string folderPath, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+        {
+            var tracks = new List<MusicTrack>();
+            var sinceReport = Stopwatch.StartNew();
 
-            try
+            foreach (var file in Directory.EnumerateFiles(folderPath, "*", ScanOptions))
             {
-                var files = Directory.GetFiles(folderPath, "*.*", SearchOption.AllDirectories)
-                    .Where(f => SupportedExtensions.Contains(Path.GetExtension(f).ToLower()));
+                cancellationToken.ThrowIfCancellationRequested();
 
-                foreach (var file in files)
+                if (!SupportedExtensions.Contains(Path.GetExtension(file)))
+                    continue;
+
+                tracks.Add(CreateTrack(file));
+
+                if (sinceReport.ElapsedMilliseconds >= 100)
                 {
-                    progress?.Report($"Scanning: {Path.GetFileName(file)}");
-                    
-                    try
-                    {
-                        var track = CreateTrackFromFile(file);
-                        if (track != null)
-                        {
-                            tracks.Add(track);
-                        }
-                    }
-                    catch
-                    {
-                        // Skip files that can't be read
-                    }
+                    progress?.Report($"Scanning... {tracks.Count:N0} tracks found");
+                    sinceReport.Restart();
                 }
-            }
-            catch (Exception ex)
-            {
-                progress?.Report($"Error scanning folder: {ex.Message}");
             }
 
             return tracks;
         }
 
-        private static MusicTrack? CreateTrackFromFile(string filePath)
+        /// <summary>Creates a track from its file name, which may use the "Artist - Title" format.</summary>
+        public static MusicTrack CreateTrack(string filePath)
         {
-            try
-            {
-                // For now, create basic track info from filename
-                // In a full implementation, you'd use TagLib# or similar to read ID3 tags
-                var fileName = Path.GetFileNameWithoutExtension(filePath);
-                
-                var track = new MusicTrack
-                {
-                    FilePath = filePath,
-                    Title = fileName,
-                    Artist = "Unknown Artist",
-                    Album = "Unknown Album",
-                    Genre = "Unknown",
-                    Duration = TimeSpan.Zero // Would need to read from file
-                };
+            // In a full implementation, you'd use TagLib# or similar to read ID3 tags
+            var fileName = Path.GetFileNameWithoutExtension(filePath);
 
-                // Try to parse "Artist - Title" format
-                if (fileName.Contains(" - "))
-                {
-                    var parts = fileName.Split(new[] { " - " }, 2, StringSplitOptions.None);
-                    track.Artist = parts[0].Trim();
-                    track.Title = parts[1].Trim();
-                }
-
-                return track;
-            }
-            catch
+            var track = new MusicTrack
             {
-                return null;
+                FilePath = filePath,
+                Title = fileName,
+                Artist = "Unknown Artist",
+                Album = "Unknown Album",
+                Genre = "Unknown"
+            };
+
+            var parts = fileName.Split(" - ", 2);
+            if (parts.Length == 2)
+            {
+                track.Artist = parts[0].Trim();
+                track.Title = parts[1].Trim();
             }
+
+            return track;
         }
     }
 }
