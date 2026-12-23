@@ -193,7 +193,7 @@ namespace MusicManager
 
             await RunBusyAsync("Adding files...", async _ =>
             {
-                var tracks = dialog.FileNames.Select(MusicScanner.CreateTrack).ToList();
+                var tracks = await Task.Run(() => dialog.FileNames.Select(f => TrackIdentifier.Identify(f)).ToList());
                 await musicLibrary.AddTracksAsync(tracks);
                 RefreshLibrary();
                 StatusText.Text = $"Added {CountTracks(tracks.Count)}";
@@ -243,12 +243,7 @@ namespace MusicManager
         {
             return RunBusyAsync("Scanning...", async cancellationToken =>
             {
-                var progress = new Progress<string>(message =>
-                {
-                    // A late report must not replace the final message.
-                    if (busyCancellation != null) StatusText.Text = message;
-                });
-
+                var progress = CreateProgress();
                 var found = 0;
                 var unavailable = new List<string>();
                 foreach (var folder in folders)
@@ -278,6 +273,49 @@ namespace MusicManager
                     await ShowMessageAsync("Some folders were skipped",
                         $"These folders are not available right now:\n{string.Join("\n", unavailable)}");
                 }
+            });
+        }
+
+        private async void IdentifyTracks_Click(object sender, RoutedEventArgs e)
+        {
+            await RunBusyAsync("Identifying...", async cancellationToken =>
+            {
+                var progress = CreateProgress();
+                var paths = musicLibrary.Tracks.Select(t => t.FilePath).ToList();
+                var identified = await Task.Run(() =>
+                    MusicScanner.IdentifyTracks(paths, musicDatabase.GetScanLocations(), progress, cancellationToken));
+                cancellationToken.ThrowIfCancellationRequested();
+
+                await musicLibrary.AddTracksAsync(identified);
+                RefreshLibrary();
+
+                var opened = identified.Where(t => !t.TagsUnavailable).ToList();
+                var tagged = opened.Count(t => t.DetailsSource != TrackIdentifier.FromName);
+                var skipped = paths.Count - opened.Count;
+                StatusText.Text = $"Found tags in {tagged:N0} of {CountTracks(paths.Count)}" +
+                    (skipped > 0 ? $"; {skipped:N0} could not be opened" : string.Empty);
+            });
+        }
+
+        private void PreviewRenaming_Click(object sender, RoutedEventArgs e)
+        {
+            var tracks = TrackGrid.Items.Cast<MusicTrack>().ToList();
+            if (tracks.Count == 0)
+            {
+                StatusText.Text = "There are no tracks in the list to rename";
+                return;
+            }
+
+            new RenamePreviewWindow(tracks, appSettings) { Owner = this }.ShowDialog();
+        }
+
+        private Progress<string> CreateProgress()
+        {
+            var operation = busyCancellation;
+            return new Progress<string>(message =>
+            {
+                // A late report must not replace the final message.
+                if (operation != null && busyCancellation == operation) StatusText.Text = message;
             });
         }
 
@@ -347,7 +385,8 @@ namespace MusicManager
             BusyPanel.Visibility = isBusy ? Visibility.Visible : Visibility.Collapsed;
             CancelButton.IsEnabled = isBusy;
             foreach (var control in new UIElement[]
-                { AddFolderMenuItem, AddFilesMenuItem, ScanDefaultMenuItem, RescanMenuItem, CleanupMenuItem, EmptyStateButton })
+                { AddFolderMenuItem, AddFilesMenuItem, ScanDefaultMenuItem, RescanMenuItem, CleanupMenuItem,
+                  IdentifyMenuItem, RenamePreviewMenuItem, EmptyStateButton })
             {
                 control.IsEnabled = !isBusy;
             }

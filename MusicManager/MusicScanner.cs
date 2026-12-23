@@ -28,7 +28,7 @@ namespace MusicManager
                 if (!SupportedExtensions.Contains(Path.GetExtension(file)))
                     continue;
 
-                tracks.Add(CreateTrack(file));
+                tracks.Add(TrackIdentifier.Identify(file, folderPath));
 
                 if (sinceReport.ElapsedMilliseconds >= 100)
                 {
@@ -40,29 +40,38 @@ namespace MusicManager
             return tracks;
         }
 
-        /// <summary>Creates a track from its file name, which may use the "Artist - Title" format.</summary>
-        public static MusicTrack CreateTrack(string filePath)
+        /// <summary>Reads the details of known tracks again. Files that are gone are left out.</summary>
+        public static List<MusicTrack> IdentifyTracks(IReadOnlyCollection<string> filePaths, IReadOnlyCollection<string> libraryRoots,
+            IProgress<string>? progress = null, CancellationToken cancellationToken = default)
         {
-            // In a full implementation, you'd use TagLib# or similar to read ID3 tags
-            var fileName = Path.GetFileNameWithoutExtension(filePath);
+            var tracks = new List<MusicTrack>();
+            var sinceReport = Stopwatch.StartNew();
+            var done = 0;
 
-            var track = new MusicTrack
+            foreach (var file in filePaths)
             {
-                FilePath = filePath,
-                Title = fileName,
-                Artist = "Unknown Artist",
-                Album = "Unknown Album",
-                Genre = "Unknown"
-            };
+                cancellationToken.ThrowIfCancellationRequested();
 
-            var parts = fileName.Split(" - ", 2);
-            if (parts.Length == 2)
-            {
-                track.Artist = parts[0].Trim();
-                track.Title = parts[1].Trim();
+                if (File.Exists(file))
+                {
+                    // The outermost folder leaves the most artist and album folders to work with.
+                    var root = libraryRoots.Where(r => IsInside(file, r)).MinBy(r => r.Length);
+                    tracks.Add(TrackIdentifier.Identify(file, root));
+                }
+
+                done++;
+                if (sinceReport.ElapsedMilliseconds >= 100)
+                {
+                    progress?.Report($"Identifying... {done:N0} of {filePaths.Count:N0} tracks");
+                    sinceReport.Restart();
+                }
             }
 
-            return track;
+            return tracks;
         }
+
+        private static bool IsInside(string file, string folder) =>
+            file.StartsWith(Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
+            file.StartsWith(folder, StringComparison.OrdinalIgnoreCase) && Path.EndsInDirectorySeparator(folder);
     }
 }

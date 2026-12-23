@@ -72,6 +72,22 @@ namespace MusicManager
                 );
             ";
             command.ExecuteNonQuery();
+
+            // Added after the first release, so older databases do not have these yet.
+            AddColumnIfMissing(connection, "AlbumArtist", "TEXT NOT NULL DEFAULT ''");
+            AddColumnIfMissing(connection, "DiscNumber", "INTEGER NOT NULL DEFAULT 0");
+            AddColumnIfMissing(connection, "DetailsSource", "TEXT NOT NULL DEFAULT ''");
+        }
+
+        private static void AddColumnIfMissing(SqliteConnection connection, string name, string definition)
+        {
+            var command = connection.CreateCommand();
+            command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Tracks') WHERE name = @Name";
+            command.Parameters.AddWithValue("@Name", name);
+            if ((long)command.ExecuteScalar()! > 0) return;
+
+            command.CommandText = $"ALTER TABLE Tracks ADD COLUMN {name} {definition}";
+            command.ExecuteNonQuery();
         }
 
         public void AddTracks(IEnumerable<MusicTrack> tracks)
@@ -87,8 +103,8 @@ namespace MusicManager
                     var command = connection.CreateCommand();
                     command.Transaction = transaction;
                     command.CommandText = @"
-                        INSERT INTO Tracks (FilePath, Title, Artist, Album, Genre, Year, TrackNumber, Duration, DateAdded)
-                        VALUES (@FilePath, @Title, @Artist, @Album, @Genre, @Year, @TrackNumber, @Duration, @DateAdded)
+                        INSERT INTO Tracks (FilePath, Title, Artist, Album, Genre, Year, TrackNumber, Duration, DateAdded, AlbumArtist, DiscNumber, DetailsSource)
+                        VALUES (@FilePath, @Title, @Artist, @Album, @Genre, @Year, @TrackNumber, @Duration, @DateAdded, @AlbumArtist, @DiscNumber, @DetailsSource)
                         ON CONFLICT(FilePath) DO UPDATE SET
                             Title = @Title,
                             Artist = @Artist,
@@ -96,7 +112,10 @@ namespace MusicManager
                             Genre = @Genre,
                             Year = @Year,
                             TrackNumber = @TrackNumber,
-                            Duration = @Duration
+                            Duration = @Duration,
+                            AlbumArtist = @AlbumArtist,
+                            DiscNumber = @DiscNumber,
+                            DetailsSource = @DetailsSource
                     ";
 
                     command.Parameters.AddWithValue("@FilePath", track.FilePath);
@@ -107,6 +126,9 @@ namespace MusicManager
                     command.Parameters.AddWithValue("@Year", track.Year);
                     command.Parameters.AddWithValue("@TrackNumber", track.TrackNumber);
                     command.Parameters.AddWithValue("@Duration", (long)track.Duration.TotalSeconds);
+                    command.Parameters.AddWithValue("@AlbumArtist", track.AlbumArtist);
+                    command.Parameters.AddWithValue("@DiscNumber", track.DiscNumber);
+                    command.Parameters.AddWithValue("@DetailsSource", track.DetailsSource);
                     command.Parameters.AddWithValue("@DateAdded", DateTime.Now.ToString("o"));
 
                     command.ExecuteNonQuery();
@@ -130,7 +152,7 @@ namespace MusicManager
 
             var command = connection.CreateCommand();
             command.CommandText = @"
-                SELECT FilePath, Title, Artist, Album, Genre, Year, TrackNumber, Duration
+                SELECT FilePath, Title, Artist, Album, Genre, Year, TrackNumber, Duration, AlbumArtist, DiscNumber, DetailsSource
                 FROM Tracks
                 ORDER BY Artist, Album, TrackNumber, Title
             ";
@@ -147,7 +169,10 @@ namespace MusicManager
                     Genre = reader.GetString(4),
                     Year = reader.GetInt32(5),
                     TrackNumber = reader.GetInt32(6),
-                    Duration = TimeSpan.FromSeconds(reader.GetInt64(7))
+                    Duration = TimeSpan.FromSeconds(reader.GetInt64(7)),
+                    AlbumArtist = reader.GetString(8),
+                    DiscNumber = reader.GetInt32(9),
+                    DetailsSource = reader.GetString(10)
                 });
             }
 

@@ -17,10 +17,13 @@ namespace MusicManager
 
         public async Task AddTracksAsync(IReadOnlyCollection<MusicTrack> newTracks)
         {
+            var byPath = tracks.ToDictionary(t => t.FilePath);
+
+            // A file that can't be opened right now keeps the details it already has.
+            newTracks = newTracks.Where(t => !t.TagsUnavailable || !byPath.ContainsKey(t.FilePath)).ToList();
             await Task.Run(() => database.AddTracks(newTracks));
 
             // The last entry wins, so overlapping scan folders do not create duplicates.
-            var byPath = tracks.ToDictionary(t => t.FilePath);
             foreach (var track in newTracks)
             {
                 byPath[track.FilePath] = track;
@@ -79,6 +82,7 @@ namespace MusicManager
             var sorted = tracks
                 .OrderBy(t => t.Artist, StringComparer.CurrentCultureIgnoreCase)
                 .ThenBy(t => t.Album, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(t => t.DiscNumber)
                 .ThenBy(t => t.TrackNumber)
                 .ThenBy(t => t.Title, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();

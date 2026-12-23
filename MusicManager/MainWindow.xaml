@@ -45,6 +45,11 @@
                     <MenuItem x:Name="RescanMenuItem" Header="_Rescan Library" Click="RescanLibrary_Click" />
                     <MenuItem x:Name="CleanupMenuItem" Header="_Cleanup Missing Files..." Click="CleanupMissingFiles_Click" />
                     <Separator />
+                    <MenuItem x:Name="IdentifyMenuItem" Header="I_dentify Tracks" Click="IdentifyTracks_Click"
+                              ToolTip="Read artist, album and other tags again for the whole library" />
+                    <MenuItem x:Name="RenamePreviewMenuItem" Header="Preview Re_naming..." Click="PreviewRenaming_Click"
+                              ToolTip="See new file names for the tracks in the list. Nothing is renamed." />
+                    <Separator />
                     <MenuItem Header="_Preferences..." Click="Preferences_Click" />
                     <Separator />
                     <MenuItem Header="E_xit" Click="Exit_Click" />
@@ -101,9 +106,11 @@
                          MouseDoubleClick="TrackGrid_MouseDoubleClick"
                          PreviewKeyDown="TrackGrid_PreviewKeyDown">
                 <DataGrid.Columns>
+                    <DataGridTextColumn Header="#" Binding="{Binding TrackNumberText}" SortMemberPath="TrackNumber" Width="56" />
                     <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="2*" />
                     <DataGridTextColumn Header="Artist" Binding="{Binding Artist}" Width="1.3*" />
                     <DataGridTextColumn Header="Album" Binding="{Binding Album}" Width="1.3*" />
+                    <DataGridTextColumn Header="Year" Binding="{Binding YearText}" SortMemberPath="Year" Width="72" />
                     <DataGridTextColumn Header="Genre" Binding="{Binding Genre}" Width="*" />
                     <DataGridTextColumn Header="Duration" Binding="{Binding DurationText}" SortMemberPath="Duration" Width="100" />
                 </DataGrid.Columns>
