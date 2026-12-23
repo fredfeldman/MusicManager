@@ -1,0 +1,83 @@
+<ui:FluentWindow x:Class="MusicManager.RenamePreviewWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 Title="Rename Preview"
+                 Width="1040" Height="640"
+                 MinWidth="640" MinHeight="420"
+                 ShowInTaskbar="False"
+                 WindowStartupLocation="CenterOwner"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="Mica"
+                 Closed="Window_Closed">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Title="Rename Preview" ShowMinimize="False" />
+
+        <StackPanel Grid.Row="1" Margin="16,0,16,12">
+            <ui:InfoBar IsOpen="True" IsClosable="False" Severity="Informational"
+                        Title="Preview only"
+                        Message="This shows what the files would be called. Nothing is renamed." />
+            <ui:InfoBar x:Name="NotIdentifiedBar" IsClosable="False" Severity="Warning" Margin="0,8,0,0"
+                        Title="Tags not read yet"
+                        Message="Some tracks were added before tags were supported. Use File > Identify Tracks for better names." />
+
+            <Grid Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Label Content="File name _pattern" Target="{Binding ElementName=PatternBox}" Margin="0,0,0,4" />
+                <ComboBox x:Name="PatternBox" Grid.Row="1" IsEditable="True" IsTextSearchEnabled="False"
+                          AutomationProperties.Name="File name pattern"
+                          TextBoxBase.TextChanged="PatternBox_TextChanged" />
+                <Label Content="_Show" Grid.Column="1" Target="{Binding ElementName=ShowBox}" Margin="12,0,0,4" />
+                <ComboBox x:Name="ShowBox" Grid.Row="1" Grid.Column="1" Width="200" Margin="12,0,0,0" SelectedIndex="0"
+                          AutomationProperties.Name="Show"
+                          SelectionChanged="ShowBox_SelectionChanged">
+                    <ComboBoxItem Content="All files" />
+                    <ComboBoxItem Content="Would be renamed" />
+                    <ComboBoxItem Content="Needs attention" />
+                </ComboBox>
+            </Grid>
+            <TextBlock x:Name="PatternHelp" Margin="0,6,0,0" TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+
+        <ui:DataGrid x:Name="PreviewGrid" Grid.Row="2" Margin="16,0"
+                     AutomationProperties.Name="Rename preview"
+                     AutoGenerateColumns="False"
+                     IsReadOnly="True"
+                     CanUserAddRows="False"
+                     CanUserDeleteRows="False"
+                     HeadersVisibility="Column"
+                     SelectionUnit="FullRow"
+                     EnableRowVirtualization="True"
+                     HorizontalScrollBarVisibility="Disabled"
+                     LoadingRow="PreviewGrid_LoadingRow">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Current name" Binding="{Binding CurrentName}" Width="2*" />
+                <DataGridTextColumn Header="New name" Binding="{Binding NewName}" Width="2*" />
+                <DataGridTextColumn Header="Result" Binding="{Binding Status}" Width="1.5*" />
+                <DataGridTextColumn Header="Details from" Binding="{Binding Source}" Width="150" />
+            </DataGrid.Columns>
+        </ui:DataGrid>
+
+        <DockPanel Grid.Row="3" Margin="16,12,16,16">
+            <ui:Button Content="Close" MinWidth="88" DockPanel.Dock="Right" IsCancel="True" Click="Close_Click" />
+            <TextBlock x:Name="SummaryText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       AutomationProperties.LiveSetting="Polite"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+        </DockPanel>
+    </Grid>
+</ui:FluentWindow>

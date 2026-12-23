@@ -7,6 +7,8 @@ A Windows desktop application for managing and playing a local music collection,
 ## Features (Current)
 
 - **Music Library** — Browse tracks organized by Artist, Album, and Genre in a tree view
+- **Track Identification** — Reads title, artist, album, genre, year, track and disc numbers and duration from tags, and falls back to file and folder names. **File → Identify Tracks** reads them again for the whole library
+- **Rename Preview (read-only)** — **File → Preview Renaming** shows what the listed files would be called under a pattern such as `{track} - {title}`, and points out clashes and missing details. No files are renamed
 - **SQLite Database** — Persistent storage of your music collection across sessions
 - **Folder Scanning** — Scan a folder (and subfolders) to import music files into the library
 - **Default Folder Scan** — One-click scan of a configured default music folder
@@ -59,10 +61,13 @@ MusicManager/
 ├── App.xaml / App.xaml.cs           # Startup and WPF UI theme
 ├── MainWindow.xaml / .xaml.cs       # Main application window
 ├── PreferencesWindow.xaml / .xaml.cs # Preferences dialog
+├── RenamePreviewWindow.xaml / .xaml.cs # Read-only rename preview
 ├── NavigationNode.cs                # Entry in the library tree
 ├── MusicDatabase.cs                 # SQLite database access layer
 ├── MusicLibrary.cs                  # In-memory library with database integration
 ├── MusicScanner.cs                  # Scans folders and creates MusicTrack objects
+├── TrackIdentifier.cs               # Reads tags, or guesses from file and folder names
+├── RenamePlanner.cs                 # Works out new file names (never renames)
 ├── MusicTrack.cs                    # Track data model
 ├── AudioPlayer.cs                   # Playback via Windows MCI (winmm.dll)
 ├── AppSettings.cs                   # JSON-based settings persistence
@@ -89,11 +94,13 @@ MusicManager/
 | Package | Version | Purpose |
 |---------|---------|---------|
 | [Microsoft.Data.Sqlite](https://www.nuget.org/packages/Microsoft.Data.Sqlite) | 10.0.16 | SQLite database access |
+| [TagLibSharp](https://www.nuget.org/packages/TagLibSharp) | 2.3.0 | Reading tags (LGPL-2.1) |
 | [WPF-UI](https://www.nuget.org/packages/WPF-UI) | 4.3.0 | Fluent controls and theme |
 
 ## Planned Features
 
-- [ ] ID3 tag reading (title, artist, album, artwork from file metadata)
+- [ ] Renaming files from the rename preview
+- [ ] Editing tags
 - [ ] Playlist creation and management
 - [ ] Next / Previous track navigation
 - [ ] Shuffle and repeat modes
@@ -104,7 +111,8 @@ MusicManager/
 
 ## Known Limitations
 
-- Track metadata (title, artist, album) is currently parsed from the filename only — full ID3 tag support is not yet implemented
+- Renaming is a preview only; music files are never changed
+- Tags of files that exist only in the cloud (such as OneDrive) are not read, because that would download them
 - Playback uses the Windows MCI engine (`winmm.dll`) and is Windows-only
 - No queue or playlist playback; tracks must be double-clicked individually
 

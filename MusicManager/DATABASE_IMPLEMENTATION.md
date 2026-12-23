@@ -22,6 +22,8 @@ The Music Manager application now includes a SQLite database for persistent stor
 - **Add Files**: Manually select individual music files to add
 - **Scan Default Folder**: Automatically scans the default music folder set in Preferences
 - **Rescan Library**: Rescans all previously added folder locations
+- **Identify Tracks**: Reads the tags of every track in the library again
+- **Preview Renaming**: Shows possible new file names without renaming anything
 - **Cleanup Missing Files**: Removes database entries for files that no longer exist
 
 ### 3. Default Folder Scanning
@@ -73,9 +75,14 @@ CREATE TABLE Tracks (
     Duration INTEGER,
     DateAdded TEXT NOT NULL,
     LastPlayed TEXT,
-    PlayCount INTEGER DEFAULT 0
+    PlayCount INTEGER DEFAULT 0,
+    AlbumArtist TEXT NOT NULL DEFAULT '',
+    DiscNumber INTEGER NOT NULL DEFAULT 0,
+    DetailsSource TEXT NOT NULL DEFAULT ''   -- "Tags", "File name", ...; empty if tags were never read
 );
 ```
+
+The last three columns are added to older databases when the application starts.
 
 ### ScanLocations Table
 ```sql
@@ -109,6 +116,7 @@ CREATE TABLE ScanLocations (
 
 ### Dependencies
 - **Microsoft.Data.Sqlite** (version 10.0.16): Official Microsoft SQLite provider for .NET
+- **TagLibSharp** (version 2.3.0): Reads tags from music files
 
 ### File Locations
 - **Database**: `%AppData%\MusicManager\music.db`

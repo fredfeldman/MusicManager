@@ -12,6 +12,7 @@ namespace MusicManager
         public string DefaultMusicFolder { get; set; } = string.Empty;
         public int DefaultVolume { get; set; } = 50;
         public bool RememberLastPosition { get; set; } = true;
+        public string RenamePattern { get; set; } = RenamePlanner.DefaultPattern;
         public string? LastTrackPath { get; set; }
         public double LastPositionSeconds { get; set; }
 
@@ -24,6 +25,7 @@ namespace MusicManager
                     var json = File.ReadAllText(SettingsPath);
                     var settings = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
                     settings.DefaultMusicFolder ??= string.Empty;
+                    settings.RenamePattern ??= RenamePlanner.DefaultPattern;
                     settings.DefaultVolume = Math.Clamp(settings.DefaultVolume, 0, 100);
                     return settings;
                 }
