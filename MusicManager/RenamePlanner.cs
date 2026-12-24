@@ -6,13 +6,18 @@ namespace MusicManager
     public enum RenameState { Change, NoChange, Problem }
 
     /// <summary>What a rename would do to one file.</summary>
-    public record RenameItem(string CurrentName, string NewName, string Folder, string Source, RenameState State, string Status);
+    public record RenameItem(MusicTrack Track, string CurrentName, string NewName, string Folder, RenameState State, string Status,
+        bool LosesDetails = false)
+    {
+        public string Source => Track.DetailsSource;
+        public string NewPath => Folder + NewName;
+    }
 
     /// <summary>
-    /// Works out new file names from track details. This only makes suggestions: nothing in here
-    /// changes a file.
+    /// Works out new file names from track details. This only makes suggestions: the files are renamed
+    /// by <see cref="MusicLibrary.RenameTracksAsync"/>.
     /// </summary>
-    public partial class RenamePlanner(IReadOnlyList<MusicTrack> tracks)
+    public partial class RenamePlanner(IReadOnlyList<MusicTrack> tracks, IEnumerable<MusicTrack> library)
     {
         public const string DefaultPattern = "{artist} - {title}";
 
@@ -33,6 +38,10 @@ namespace MusicManager
                 ["track"] = ("track number", t => t.TrackNumber > 0 ? t.TrackNumber.ToString("00") : string.Empty),
                 ["disc"] = ("disc number", t => t.DiscNumber > 0 ? t.DiscNumber.ToString() : string.Empty)
             };
+
+        // Includes tracks whose file is missing, because two tracks can't have the same path.
+        private readonly HashSet<string> libraryPaths =
+            library.Select(t => t.FilePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // The names in each folder, read once so that editing the pattern stays fast.
         private readonly Dictionary<string, HashSet<string>?> folderContents = new(StringComparer.OrdinalIgnoreCase);
@@ -68,7 +77,7 @@ namespace MusicManager
 
             // Two files can't both get the same name.
             var clashes = items.Where(i => i.State == RenameState.Change)
-                .GroupBy(i => Path.Combine(i.Folder, i.NewName), StringComparer.OrdinalIgnoreCase)
+                .GroupBy(i => i.NewPath, StringComparer.OrdinalIgnoreCase)
                 .Where(g => g.Count() > 1)
                 .SelectMany(g => g)
                 .ToHashSet(ReferenceEqualityComparer.Instance);
@@ -79,8 +88,9 @@ namespace MusicManager
 
         private RenameItem PlanTrack(MusicTrack track, string pattern)
         {
-            var folder = Path.GetDirectoryName(track.FilePath) ?? string.Empty;
             var currentName = Path.GetFileName(track.FilePath);
+            // Kept exactly as it was scanned, so that the next scan recognizes the renamed file.
+            var folder = track.FilePath[..^currentName.Length];
 
             var existing = GetFolderContents(folder);
             if (existing == null || !existing.Contains(currentName))
@@ -106,15 +116,18 @@ namespace MusicManager
 
             if (newName == currentName)
                 return Item(newName, RenameState.NoChange, "Already named this way");
-            if (newName.Length > MaxNameLength || Path.Combine(folder, newName).Length > MaxPathLength)
+            if (newName.Length > MaxNameLength || folder.Length + newName.Length > MaxPathLength)
                 return Item(newName, RenameState.Problem, "Name is too long");
             // Changing only upper and lower case is fine: the existing file is this one.
-            if (!newName.Equals(currentName, StringComparison.OrdinalIgnoreCase) && existing.Contains(newName))
+            if (!newName.Equals(currentName, StringComparison.OrdinalIgnoreCase) &&
+                (existing.Contains(newName) || libraryPaths.Contains(folder + newName)))
                 return Item(newName, RenameState.Problem, "Name is already in use");
+            if (TrackIdentifier.WouldLoseDetails(track, folder + newName))
+                return Item(newName, RenameState.Change, "Would lose some details") with { LosesDetails = true };
             return Item(newName, RenameState.Change, "Would be renamed");
 
             RenameItem Item(string name, RenameState state, string status) =>
-                new(currentName, name, folder, track.DetailsSource, state, status);
+                new(track, currentName, name, folder, state, status);
         }
 
         private HashSet<string>? GetFolderContents(string folder)

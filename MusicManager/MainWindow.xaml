@@ -47,8 +47,8 @@
                     <Separator />
                     <MenuItem x:Name="IdentifyMenuItem" Header="I_dentify Tracks" Click="IdentifyTracks_Click"
                               ToolTip="Read artist, album and other tags again for the whole library" />
-                    <MenuItem x:Name="RenamePreviewMenuItem" Header="Preview Re_naming..." Click="PreviewRenaming_Click"
-                              ToolTip="See new file names for the tracks in the list. Nothing is renamed." />
+                    <MenuItem x:Name="RenameMenuItem" Header="Re_name Files..." Click="RenameFiles_Click"
+                              ToolTip="Preview and apply new file names for the tracks in the list, or undo the last rename" />
                     <Separator />
                     <MenuItem Header="_Preferences..." Click="Preferences_Click" />
                     <Separator />

@@ -297,16 +297,15 @@ namespace MusicManager
             });
         }
 
-        private void PreviewRenaming_Click(object sender, RoutedEventArgs e)
+        private void RenameFiles_Click(object sender, RoutedEventArgs e)
         {
-            var tracks = TrackGrid.Items.Cast<MusicTrack>().ToList();
-            if (tracks.Count == 0)
-            {
-                StatusText.Text = "There are no tracks in the list to rename";
-                return;
-            }
+            // A rescan replaces the tracks, and only those in the library get their new path.
+            currentTrack = musicLibrary.Tracks.FirstOrDefault(t => t.FilePath == currentTrack?.FilePath) ?? currentTrack;
 
-            new RenamePreviewWindow(tracks, appSettings) { Owner = this }.ShowDialog();
+            var tracks = TrackGrid.Items.Cast<MusicTrack>().ToList();
+            new RenameWindow(musicLibrary, tracks, appSettings,
+                () => audioPlayer.State != PlaybackState.Stopped ? currentTrack?.FilePath : null,
+                () => Stop_Click(this, new RoutedEventArgs())) { Owner = this }.ShowDialog();
         }
 
         private Progress<string> CreateProgress()
@@ -386,7 +385,7 @@ namespace MusicManager
             CancelButton.IsEnabled = isBusy;
             foreach (var control in new UIElement[]
                 { AddFolderMenuItem, AddFilesMenuItem, ScanDefaultMenuItem, RescanMenuItem, CleanupMenuItem,
-                  IdentifyMenuItem, RenamePreviewMenuItem, EmptyStateButton })
+                  IdentifyMenuItem, RenameMenuItem, EmptyStateButton })
             {
                 control.IsEnabled = !isBusy;
             }
@@ -588,27 +587,10 @@ namespace MusicManager
             StatusText.Text = "Preferences saved";
         }
 
-        private Task ShowMessageAsync(string title, string message)
-        {
-            // A closed window cannot own a dialog, for example when a scan fails during exit.
-            if (!IsVisible) return Task.CompletedTask;
+        private Task ShowMessageAsync(string title, string message) => Dialogs.ShowMessageAsync(this, title, message);
 
-            return new Wpf.Ui.Controls.MessageBox { Owner = this, Title = title, Content = message, CloseButtonText = "OK" }
-                .ShowDialogAsync();
-        }
-
-        private async Task<bool> ConfirmAsync(string title, string message, string confirmText)
-        {
-            var result = await new Wpf.Ui.Controls.MessageBox
-            {
-                Owner = this,
-                Title = title,
-                Content = message,
-                PrimaryButtonText = confirmText,
-                CloseButtonText = "Cancel"
-            }.ShowDialogAsync();
-            return result == Wpf.Ui.Controls.MessageBoxResult.Primary;
-        }
+        private Task<bool> ConfirmAsync(string title, string message, string confirmText) =>
+            Dialogs.ConfirmAsync(this, title, message, confirmText);
 
         private void Exit_Click(object sender, RoutedEventArgs e) => Close();
 

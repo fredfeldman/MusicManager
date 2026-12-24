@@ -23,7 +23,7 @@ The Music Manager application now includes a SQLite database for persistent stor
 - **Scan Default Folder**: Automatically scans the default music folder set in Preferences
 - **Rescan Library**: Rescans all previously added folder locations
 - **Identify Tracks**: Reads the tags of every track in the library again
-- **Preview Renaming**: Shows possible new file names without renaming anything
+- **Rename Files**: Previews and applies new file names, and undoes the last rename
 - **Cleanup Missing Files**: Removes database entries for files that no longer exist
 
 ### 3. Default Folder Scanning
@@ -92,6 +92,18 @@ CREATE TABLE ScanLocations (
     LastScanned TEXT
 );
 ```
+
+### RenameHistory Table
+```sql
+CREATE TABLE RenameHistory (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    BatchId INTEGER NOT NULL,      -- Files renamed together are undone together
+    OldPath TEXT NOT NULL,
+    NewPath TEXT NOT NULL,
+    RenamedAt TEXT NOT NULL
+);
+```
+A row is removed once its rename has been undone. Each file, its track and its history row are changed in one transaction.
 
 ## Usage Tips
 

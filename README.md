@@ -8,7 +8,8 @@ A Windows desktop application for managing and playing a local music collection,
 
 - **Music Library** — Browse tracks organized by Artist, Album, and Genre in a tree view
 - **Track Identification** — Reads title, artist, album, genre, year, track and disc numbers and duration from tags, and falls back to file and folder names. **File → Identify Tracks** reads them again for the whole library
-- **Rename Preview (read-only)** — **File → Preview Renaming** shows what the listed files would be called under a pattern such as `{track} - {title}`, and points out clashes and missing details. No files are renamed
+- **Renaming Files** — **File → Rename Files** previews new names for the listed files under a pattern such as `{track} - {title}`, points out clashes and missing details, and renames them once you confirm. Existing files are never replaced
+- **Undo Rename** — The Rename Files window can undo the last rename, even after a restart; use it again to go further back
 - **SQLite Database** — Persistent storage of your music collection across sessions
 - **Folder Scanning** — Scan a folder (and subfolders) to import music files into the library
 - **Default Folder Scan** — One-click scan of a configured default music folder
@@ -61,13 +62,14 @@ MusicManager/
 ├── App.xaml / App.xaml.cs           # Startup and WPF UI theme
 ├── MainWindow.xaml / .xaml.cs       # Main application window
 ├── PreferencesWindow.xaml / .xaml.cs # Preferences dialog
-├── RenamePreviewWindow.xaml / .xaml.cs # Read-only rename preview
+├── RenameWindow.xaml / .xaml.cs    # Previews, applies and undoes renames
+├── Dialogs.cs                       # Message and confirmation dialogs
 ├── NavigationNode.cs                # Entry in the library tree
 ├── MusicDatabase.cs                 # SQLite database access layer
 ├── MusicLibrary.cs                  # In-memory library with database integration
 ├── MusicScanner.cs                  # Scans folders and creates MusicTrack objects
 ├── TrackIdentifier.cs               # Reads tags, or guesses from file and folder names
-├── RenamePlanner.cs                 # Works out new file names (never renames)
+├── RenamePlanner.cs                 # Works out new file names
 ├── MusicTrack.cs                    # Track data model
 ├── AudioPlayer.cs                   # Playback via Windows MCI (winmm.dll)
 ├── AppSettings.cs                   # JSON-based settings persistence
@@ -99,7 +101,6 @@ MusicManager/
 
 ## Planned Features
 
-- [ ] Renaming files from the rename preview
 - [ ] Editing tags
 - [ ] Playlist creation and management
 - [ ] Next / Previous track navigation
@@ -111,7 +112,8 @@ MusicManager/
 
 ## Known Limitations
 
-- Renaming is a preview only; music files are never changed
+- Renaming changes file names only; tags are never written and files are not moved to other folders
+- Playlists and other programs that refer to a file by its old name are not updated
 - Tags of files that exist only in the cloud (such as OneDrive) are not read, because that would download them
 - Playback uses the Windows MCI engine (`winmm.dll`) and is Windows-only
 - No queue or playlist playback; tracks must be double-clicked individually
