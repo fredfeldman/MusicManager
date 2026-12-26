@@ -2,12 +2,12 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
-using Wpf.Ui.Controls;
+using UILibrary.Wpf.Controls;
 
 namespace MusicManager
 {
     /// <summary>Previews new file names, renames the files once confirmed, and undoes the last rename.</summary>
-    public partial class RenameWindow : FluentWindow
+    public partial class RenameWindow : UiWindow
     {
         private static readonly string[] Presets =
         [
@@ -49,6 +49,7 @@ namespace MusicManager
             patternTimer.Tick += async (_, _) => await UpdatePreviewAsync();
 
             InitializeComponent();
+            PatternBox.HelperText = $"Fields: {RenamePlanner.FieldList}";
             PatternBox.ItemsSource = Presets;
             PatternBox.Text = settings.RenamePattern;
             UpdateButtons();
@@ -83,9 +84,7 @@ namespace MusicManager
                     planAgain = false;
                     var pattern = PatternBox.Text;
                     var error = RenamePlanner.Validate(pattern);
-                    PatternHelp.Text = error ?? $"Fields: {RenamePlanner.FieldList}";
-                    PatternHelp.SetResourceReference(ForegroundProperty,
-                        error == null ? "TextFillColorSecondaryBrush" : "SystemFillColorCriticalBrush");
+                    PatternBox.ErrorText = error;
 
                     if (error != null)
                     {
@@ -98,7 +97,8 @@ namespace MusicManager
                     SummaryText.Text = "Working out names...";
                     items = await Task.Run(() => planner.Plan(pattern, closing.Token));
                     settings.RenamePattern = pattern;
-                    NotIdentifiedBar.IsOpen = items.Any(i => i.Source.Length == 0 && i.Status != RenamePlanner.FileNotFound);
+                    NotIdentifiedBar.Visibility = items.Any(i => i.Source.Length == 0 && i.Status != RenamePlanner.FileNotFound)
+                        ? Visibility.Visible : Visibility.Collapsed;
                     ShowItems();
                     SummaryText.Text = $"{Count(RenameState.Change)} would be renamed, " +
                         $"{Count(RenameState.NoChange)} already match, {Count(RenameState.Problem)} need attention";
@@ -160,7 +160,7 @@ namespace MusicManager
 
             var paths = changes.Select(i => i.Track.FilePath).ToList();
             message += PlaybackNote(paths);
-            if (!await Dialogs.ConfirmAsync(this, "Rename files", message, $"Rename {CountFiles(changes.Count)}")) return;
+            if (!UiMessage.Confirm(this, message, "Rename files", $"Rename {CountFiles(changes.Count)}")) return;
 
             await RunBusyAsync("Renaming", "Renamed", paths, library.RenameTracksAsync, changes);
         }
@@ -173,7 +173,7 @@ namespace MusicManager
             var paths = files.Select(f => f.NewPath).ToList();
             var message = $"{CountFiles(files.Count)} renamed on {files[0].RenamedAt:g} will get the previous name back." +
                 PlaybackNote(paths);
-            if (!await Dialogs.ConfirmAsync(this, "Undo last rename", message, "Undo rename")) return;
+            if (!UiMessage.Confirm(this, message, "Undo last rename", "Undo rename")) return;
 
             await RunBusyAsync("Undoing", "Restored", paths, library.UndoRenameAsync, files);
         }
@@ -194,6 +194,7 @@ namespace MusicManager
             });
 
             string title, message;
+            var tone = Tone.Neutral;
             try
             {
                 var result = await action(files, progress, cancellation.Token);
@@ -203,6 +204,7 @@ namespace MusicManager
                 if (skipped > 0) message += $" {CountFiles(skipped)} left as before.";
                 if (result.Failures.Count > 0)
                 {
+                    tone = Tone.Warning;
                     const int shown = 8;
                     message += $"\n\nNot changed:\n{string.Join("\n", result.Failures.Take(shown))}";
                     if (result.Failures.Count > shown) message += $"\n...and {result.Failures.Count - shown:N0} more";
@@ -212,11 +214,12 @@ namespace MusicManager
             {
                 title = "Something went wrong";
                 message = ex.Message;
+                tone = Tone.Danger;
             }
 
             busyCancellation = null;
             await RefreshAsync();
-            await Dialogs.ShowMessageAsync(this, title, message);
+            UiMessage.Show(this, message, title, tone);
         }
 
         /// <summary>Starts from the files as they are now.</summary>

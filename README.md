@@ -2,7 +2,7 @@
 
 > ⚠️ **Status: Early Development** — Features are incomplete and subject to change.
 
-A Windows desktop application for managing and playing a local music collection, built with .NET 10, WPF and [WPF UI](https://github.com/lepoco/wpfui).
+A Windows desktop application for managing and playing a local music collection, built with .NET 10, WPF and UILibrary.
 
 ## Features (Current)
 
@@ -19,7 +19,7 @@ A Windows desktop application for managing and playing a local music collection,
 - **Playback** — Play, pause, and stop tracks using the Windows MCI audio engine
 - **Volume Control** — Adjust playback volume with a track bar
 - **Position Seeking** — Scrub through a track using the position track bar
-- **Light and Dark Theme** — Follows the Windows theme
+- **Light, Dark and High Contrast Themes** — Follows the Windows setting
 - **Preferences** — Configure default music folder, volume, and playback options
 
 ## Supported File Formats
@@ -59,11 +59,10 @@ dotnet run --project MusicManager
 
 ```
 MusicManager/
-├── App.xaml / App.xaml.cs           # Startup and WPF UI theme
+├── App.xaml / App.xaml.cs           # Startup and theme
 ├── MainWindow.xaml / .xaml.cs       # Main application window
 ├── PreferencesWindow.xaml / .xaml.cs # Preferences dialog
 ├── RenameWindow.xaml / .xaml.cs    # Previews, applies and undoes renames
-├── Dialogs.cs                       # Message and confirmation dialogs
 ├── NavigationNode.cs                # Entry in the library tree
 ├── MusicDatabase.cs                 # SQLite database access layer
 ├── MusicLibrary.cs                  # In-memory library with database integration
@@ -97,7 +96,9 @@ MusicManager/
 |---------|---------|---------|
 | [Microsoft.Data.Sqlite](https://www.nuget.org/packages/Microsoft.Data.Sqlite) | 10.0.16 | SQLite database access |
 | [TagLibSharp](https://www.nuget.org/packages/TagLibSharp) | 2.3.0 | Reading tags (LGPL-2.1) |
-| [WPF-UI](https://www.nuget.org/packages/WPF-UI) | 4.3.0 | Fluent controls and theme |
+| UILibrary.Wpf | 0.3.0 | Themed controls and message windows (GPL-3.0-or-later) |
+
+UILibrary is not on nuget.org. Its packages are in the `packages` folder, and `nuget.config` points to them, so `dotnet build` works without further setup.
 
 ## Planned Features
 
