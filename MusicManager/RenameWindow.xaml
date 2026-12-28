@@ -1,0 +1,82 @@
+<ui:UiWindow x:Class="MusicManager.RenameWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="urn:uilibrary:wpf"
+                 Title="Rename Files"
+                 Width="1040" Height="640"
+                 MinWidth="640" MinHeight="420"
+                 ShowInTaskbar="False"
+                 WindowStartupLocation="CenterOwner"
+                 Closing="Window_Closing"
+                 Closed="Window_Closed">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="16,0,16,12">
+            <Border x:Name="NotIdentifiedBar" Visibility="Collapsed" Margin="0,0,0,12" Padding="12,8"
+                    CornerRadius="{DynamicResource Ui.CornerRadius}" Background="{DynamicResource Ui.Brush.WarningSubtle}">
+                <DockPanel>
+                    <TextBlock Text="{x:Static ui:Glyphs.Warning}" Style="{DynamicResource Ui.Icon}" Margin="0,0,10,0"
+                               Foreground="{DynamicResource Ui.Brush.Warning}" />
+                    <TextBlock TextWrapping="Wrap"
+                               Text="Some tracks were added before tags were supported. Use File > Identify Tracks for better names." />
+                </DockPanel>
+            </Border>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ui:UiComboField x:Name="PatternBox" Label="File name pattern" IsEditable="True" IsTextSearchEnabled="False"
+                                 VerticalAlignment="Top" TextBoxBase.TextChanged="PatternBox_TextChanged" />
+                <ui:UiComboField x:Name="ShowBox" Label="Show" Grid.Column="1" Width="200" Margin="12,0,0,0" SelectedIndex="0"
+                                 VerticalAlignment="Top" SelectionChanged="ShowBox_SelectionChanged">
+                    <ComboBoxItem Content="All files" />
+                    <ComboBoxItem Content="Would be renamed" />
+                    <ComboBoxItem Content="Needs attention" />
+                </ui:UiComboField>
+            </Grid>
+        </StackPanel>
+
+        <DataGrid x:Name="PreviewGrid" Grid.Row="1" Margin="16,0"
+                     AutomationProperties.Name="Rename preview"
+                     AutoGenerateColumns="False"
+                     IsReadOnly="True"
+                     CanUserAddRows="False"
+                     CanUserDeleteRows="False"
+                     HeadersVisibility="Column"
+                     SelectionUnit="FullRow"
+                     EnableRowVirtualization="True"
+                     HorizontalScrollBarVisibility="Disabled"
+                     LoadingRow="PreviewGrid_LoadingRow">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Current name" Binding="{Binding CurrentName}" Width="2*" />
+                <DataGridTextColumn Header="New name" Binding="{Binding NewName}" Width="2*" />
+                <DataGridTextColumn Header="Result" Binding="{Binding Status}" Width="1.5*" />
+                <DataGridTextColumn Header="Details from" Binding="{Binding Source}" Width="150" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <DockPanel Grid.Row="2" Margin="16,12,16,16">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0">
+                <Button x:Name="UndoButton" Content="_Undo last rename..." Click="Undo_Click"
+                           ToolTipService.ShowOnDisabled="True" />
+                <Button x:Name="RenameButton" Content="Rename..." Style="{DynamicResource Ui.Button.Primary}" MinWidth="120" Margin="8,0,0,0"
+                           Click="Rename_Click" />
+                <Button x:Name="CloseButton" Content="Close" MinWidth="88" Margin="8,0,0,0" IsCancel="True" Click="Close_Click" />
+            </StackPanel>
+            <StackPanel x:Name="BusyPanel" DockPanel.Dock="Left" Orientation="Horizontal" Visibility="Collapsed">
+                <ProgressBar IsIndeterminate="True" Width="80" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <Button x:Name="CancelButton" Content="Cancel" Padding="8,2" Margin="0,0,8,0" Click="Cancel_Click" />
+            </StackPanel>
+            <TextBlock x:Name="SummaryText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       AutomationProperties.LiveSetting="Polite"
+                       Foreground="{DynamicResource Ui.Brush.TextSecondary}" />
+        </DockPanel>
+    </Grid>
+</ui:UiWindow>

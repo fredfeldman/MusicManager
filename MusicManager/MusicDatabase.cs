@@ -2,6 +2,9 @@ using Microsoft.Data.Sqlite;
 
 namespace MusicManager
 {
+    /// <summary>A rename that can still be undone.</summary>
+    public record RenamedFile(long Id, string OldPath, string NewPath, DateTime RenamedAt);
+
     public class MusicDatabase
     {
         private readonly string connectionString;
@@ -69,6 +72,14 @@ namespace MusicManager
                     Id INTEGER PRIMARY KEY AUTOINCREMENT,
                     FolderPath TEXT NOT NULL UNIQUE,
                     LastScanned TEXT
+                );
+
+                CREATE TABLE IF NOT EXISTS RenameHistory (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    BatchId INTEGER NOT NULL,
+                    OldPath TEXT NOT NULL,
+                    NewPath TEXT NOT NULL,
+                    RenamedAt TEXT NOT NULL
                 );
             ";
             command.ExecuteNonQuery();
@@ -195,6 +206,112 @@ namespace MusicManager
             }
 
             transaction.Commit();
+        }
+
+        /// <summary>Returns the number to record the next group of renames under, so they can be undone together.</summary>
+        public long GetNextRenameBatch()
+        {
+            using var connection = new SqliteConnection(connectionString);
+            connection.Open();
+
+            var command = connection.CreateCommand();
+            command.CommandText = "SELECT COALESCE(MAX(BatchId), 0) + 1 FROM RenameHistory";
+            return (long)command.ExecuteScalar()!;
+        }
+
+        /// <summary>The files of the most recent rename that has not been undone, in the order they were renamed.</summary>
+        public List<RenamedFile> GetLastRename()
+        {
+            var files = new List<RenamedFile>();
+
+            using var connection = new SqliteConnection(connectionString);
+            connection.Open();
+
+            var command = connection.CreateCommand();
+            command.CommandText = @"
+                SELECT Id, OldPath, NewPath, RenamedAt
+                FROM RenameHistory
+                WHERE BatchId = (SELECT MAX(BatchId) FROM RenameHistory)
+                ORDER BY Id
+            ";
+
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                files.Add(new RenamedFile(reader.GetInt64(0), reader.GetString(1), reader.GetString(2),
+                    DateTime.Parse(reader.GetString(3), null, System.Globalization.DateTimeStyles.RoundtripKind)));
+            }
+
+            return files;
+        }
+
+        /// <summary>Renames a file and records it. Never replaces an existing file.</summary>
+        public void RenameFile(long batchId, string oldPath, string newPath)
+        {
+            MoveFile(oldPath, newPath, command =>
+            {
+                command.CommandText = @"
+                    INSERT INTO RenameHistory (BatchId, OldPath, NewPath, RenamedAt)
+                    VALUES (@BatchId, @From, @To, @RenamedAt)
+                ";
+                command.Parameters.AddWithValue("@BatchId", batchId);
+                command.Parameters.AddWithValue("@RenamedAt", DateTime.Now.ToString("o"));
+            });
+        }
+
+        /// <summary>Gives a renamed file its old name back. Never replaces an existing file.</summary>
+        public void UndoRename(RenamedFile file)
+        {
+            MoveFile(file.NewPath, file.OldPath, command =>
+            {
+                command.CommandText = "DELETE FROM RenameHistory WHERE Id = @Id";
+                command.Parameters.AddWithValue("@Id", file.Id);
+            });
+        }
+
+        /// <summary>Drops a rename that can't be undone because the file is gone.</summary>
+        public void ForgetRename(RenamedFile file)
+        {
+            using var connection = new SqliteConnection(connectionString);
+            connection.Open();
+
+            var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM RenameHistory WHERE Id = @Id";
+            command.Parameters.AddWithValue("@Id", file.Id);
+            command.ExecuteNonQuery();
+        }
+
+        /// <summary>Moves the file, its track and the history together, so that a failure changes none of them.</summary>
+        private void MoveFile(string from, string to, Action<SqliteCommand> prepareHistory)
+        {
+            using var connection = new SqliteConnection(connectionString);
+            connection.Open();
+            using var transaction = connection.BeginTransaction();
+
+            var track = connection.CreateCommand();
+            track.Transaction = transaction;
+            track.CommandText = "UPDATE Tracks SET FilePath = @To WHERE FilePath = @From";
+            track.Parameters.AddWithValue("@From", from);
+            track.Parameters.AddWithValue("@To", to);
+            track.ExecuteNonQuery();
+
+            var history = connection.CreateCommand();
+            history.Transaction = transaction;
+            prepareHistory(history);
+            history.Parameters.AddWithValue("@From", from);
+            history.Parameters.AddWithValue("@To", to);
+            history.ExecuteNonQuery();
+
+            File.Move(from, to, overwrite: false);
+            try
+            {
+                transaction.Commit();
+            }
+            catch
+            {
+                File.Move(to, from, overwrite: false);
+                throw;
+            }
         }
 
         public void UpdatePlayCount(string filePath)

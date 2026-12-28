@@ -1,10 +1,9 @@
 using System.Windows;
-using Microsoft.Win32;
-using Wpf.Ui.Controls;
+using UILibrary.Wpf.Controls;
 
 namespace MusicManager
 {
-    public partial class PreferencesWindow : FluentWindow
+    public partial class PreferencesWindow : UiWindow
     {
         private readonly AppSettings settings;
 
@@ -16,20 +15,6 @@ namespace MusicManager
             FolderBox.Text = settings.DefaultMusicFolder;
             DefaultVolumeSlider.Value = settings.DefaultVolume;
             RememberPositionBox.IsChecked = settings.RememberLastPosition;
-        }
-
-        private void Browse_Click(object sender, RoutedEventArgs e)
-        {
-            var dialog = new OpenFolderDialog { Title = "Select the default music folder" };
-            if (Directory.Exists(FolderBox.Text))
-            {
-                dialog.InitialDirectory = FolderBox.Text;
-            }
-
-            if (dialog.ShowDialog(this) == true)
-            {
-                FolderBox.Text = dialog.FolderName;
-            }
         }
 
         private void OK_Click(object sender, RoutedEventArgs e)
@@ -48,8 +33,7 @@ namespace MusicManager
             catch (Exception ex)
             {
                 (settings.DefaultMusicFolder, settings.DefaultVolume, settings.RememberLastPosition) = previous;
-                System.Windows.MessageBox.Show(this, ex.Message, "Preferences",
-                    System.Windows.MessageBoxButton.OK, MessageBoxImage.Error);
+                UiMessage.Show(this, ex.Message, "Preferences", Tone.Danger);
             }
         }
     }

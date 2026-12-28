@@ -1,5 +1,5 @@
 using System.Windows;
-using Wpf.Ui.Appearance;
+using UILibrary.Wpf.Controls;
 
 namespace MusicManager
 {
@@ -8,7 +8,6 @@ namespace MusicManager
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
-            ApplicationThemeManager.ApplySystemTheme();
 
             try
             {
@@ -17,8 +16,7 @@ namespace MusicManager
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Music Manager could not open your library.\n\n{ex.Message}",
-                    "Music Manager", MessageBoxButton.OK, MessageBoxImage.Error);
+                UiMessage.Show(null, $"Music Manager could not open your library.\n\n{ex.Message}", "Music Manager", Tone.Danger);
                 Shutdown(1);
             }
         }

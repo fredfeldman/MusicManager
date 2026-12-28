@@ -7,12 +7,11 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
-using Wpf.Ui.Appearance;
-using Wpf.Ui.Controls;
+using UILibrary.Wpf.Controls;
 
 namespace MusicManager
 {
-    public partial class MainWindow : FluentWindow
+    public partial class MainWindow : UiWindow
     {
         public static readonly RoutedCommand FocusSearchCommand = new();
         public static readonly RoutedCommand PlayPauseCommand = new();
@@ -44,7 +43,6 @@ namespace MusicManager
             musicLibrary = new MusicLibrary(musicDatabase);
 
             InitializeComponent();
-            SystemThemeWatcher.Watch(this);
 
             audioPlayer.StateChanged += (_, _) => UpdatePlayer();
             audioPlayer.PositionChanged += (_, _) => UpdatePosition();
@@ -205,11 +203,11 @@ namespace MusicManager
             var folder = appSettings.DefaultMusicFolder;
             if (string.IsNullOrEmpty(folder))
             {
-                await ShowMessageAsync("No default folder", "No default music folder is set. Please set one in Preferences.");
+                ShowMessage("No default folder", "No default music folder is set. Please set one in Preferences.");
             }
             else if (!Directory.Exists(folder))
             {
-                await ShowMessageAsync("Folder not found", $"The default music folder does not exist:\n{folder}");
+                ShowMessage("Folder not found", $"The default music folder does not exist:\n{folder}");
             }
             else
             {
@@ -226,13 +224,13 @@ namespace MusicManager
             }
             catch (Exception ex)
             {
-                await ShowMessageAsync("Something went wrong", ex.Message);
+                ShowMessage("Something went wrong", ex.Message);
                 return;
             }
 
             if (locations.Count == 0)
             {
-                await ShowMessageAsync("Nothing to rescan", "No folders have been scanned yet. Please add a folder first.");
+                ShowMessage("Nothing to rescan", "No folders have been scanned yet. Please add a folder first.");
                 return;
             }
 
@@ -270,7 +268,7 @@ namespace MusicManager
 
                 if (unavailable.Count > 0)
                 {
-                    await ShowMessageAsync("Some folders were skipped",
+                    ShowMessage("Some folders were skipped",
                         $"These folders are not available right now:\n{string.Join("\n", unavailable)}");
                 }
             });
@@ -297,16 +295,15 @@ namespace MusicManager
             });
         }
 
-        private void PreviewRenaming_Click(object sender, RoutedEventArgs e)
+        private void RenameFiles_Click(object sender, RoutedEventArgs e)
         {
-            var tracks = TrackGrid.Items.Cast<MusicTrack>().ToList();
-            if (tracks.Count == 0)
-            {
-                StatusText.Text = "There are no tracks in the list to rename";
-                return;
-            }
+            // A rescan replaces the tracks, and only those in the library get their new path.
+            currentTrack = musicLibrary.Tracks.FirstOrDefault(t => t.FilePath == currentTrack?.FilePath) ?? currentTrack;
 
-            new RenamePreviewWindow(tracks, appSettings) { Owner = this }.ShowDialog();
+            var tracks = TrackGrid.Items.Cast<MusicTrack>().ToList();
+            new RenameWindow(musicLibrary, tracks, appSettings,
+                () => audioPlayer.State != PlaybackState.Stopped ? currentTrack?.FilePath : null,
+                () => Stop_Click(this, new RoutedEventArgs())) { Owner = this }.ShowDialog();
         }
 
         private Progress<string> CreateProgress()
@@ -331,13 +328,13 @@ namespace MusicManager
                 if (missing.Count == 0)
                 {
                     StatusText.Text = "No missing files found";
-                    await ShowMessageAsync("Nothing to clean up", $"No missing files were found.{skipped}");
+                    ShowMessage("Nothing to clean up", $"No missing files were found.{skipped}");
                     return;
                 }
 
-                var confirmed = await ConfirmAsync("Clean up missing files",
+                var confirmed = UiMessage.Confirm(this,
                     $"Remove {CountTracks(missing.Count)} with no file on disk? The play counts are removed too.{skipped}",
-                    "Remove");
+                    "Clean up missing files", "Remove", tone: Tone.Danger);
                 if (!confirmed)
                 {
                     StatusText.Text = "Cleanup cancelled";
@@ -371,7 +368,7 @@ namespace MusicManager
             catch (Exception ex)
             {
                 StatusText.Text = "Something went wrong";
-                await ShowMessageAsync("Something went wrong", ex.Message);
+                ShowMessage("Something went wrong", ex.Message);
             }
             finally
             {
@@ -386,7 +383,7 @@ namespace MusicManager
             CancelButton.IsEnabled = isBusy;
             foreach (var control in new UIElement[]
                 { AddFolderMenuItem, AddFilesMenuItem, ScanDefaultMenuItem, RescanMenuItem, CleanupMenuItem,
-                  IdentifyMenuItem, RenamePreviewMenuItem, EmptyStateButton })
+                  IdentifyMenuItem, RenameMenuItem, EmptyStateButton })
             {
                 control.IsEnabled = !isBusy;
             }
@@ -479,7 +476,7 @@ namespace MusicManager
             {
                 audioPlayer.Stop();
                 StatusText.Text = "Playback failed";
-                _ = ShowMessageAsync("This track can't be played", ex.Message);
+                ShowMessage("This track can't be played", ex.Message);
                 return false;
             }
         }
@@ -496,7 +493,7 @@ namespace MusicManager
             var isPlaying = audioPlayer.State == PlaybackState.Playing;
             var action = isPlaying ? "Pause" : "Play";
 
-            PlayPauseButton.Icon = new SymbolIcon(isPlaying ? SymbolRegular.Pause24 : SymbolRegular.Play24);
+            UiIcon.SetGlyph(PlayPauseButton, isPlaying ? Glyphs.Pause : Glyphs.Play);
             PlayPauseButton.ToolTip = $"{action} (Ctrl+Space)";
             AutomationProperties.SetName(PlayPauseButton, action);
 
@@ -588,26 +585,10 @@ namespace MusicManager
             StatusText.Text = "Preferences saved";
         }
 
-        private Task ShowMessageAsync(string title, string message)
+        private void ShowMessage(string title, string message)
         {
-            // A closed window cannot own a dialog, for example when a scan fails during exit.
-            if (!IsVisible) return Task.CompletedTask;
-
-            return new Wpf.Ui.Controls.MessageBox { Owner = this, Title = title, Content = message, CloseButtonText = "OK" }
-                .ShowDialogAsync();
-        }
-
-        private async Task<bool> ConfirmAsync(string title, string message, string confirmText)
-        {
-            var result = await new Wpf.Ui.Controls.MessageBox
-            {
-                Owner = this,
-                Title = title,
-                Content = message,
-                PrimaryButtonText = confirmText,
-                CloseButtonText = "Cancel"
-            }.ShowDialogAsync();
-            return result == Wpf.Ui.Controls.MessageBoxResult.Primary;
+            // Nobody is waiting for a message once the window is closed, for example when a scan fails during exit.
+            if (IsVisible) UiMessage.Show(this, message, title);
         }
 
         private void Exit_Click(object sender, RoutedEventArgs e) => Close();

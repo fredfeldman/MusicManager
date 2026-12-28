@@ -2,13 +2,14 @@
 
 > ⚠️ **Status: Early Development** — Features are incomplete and subject to change.
 
-A Windows desktop application for managing and playing a local music collection, built with .NET 10, WPF and [WPF UI](https://github.com/lepoco/wpfui).
+A Windows desktop application for managing and playing a local music collection, built with .NET 10, WPF and UILibrary.
 
 ## Features (Current)
 
 - **Music Library** — Browse tracks organized by Artist, Album, and Genre in a tree view
 - **Track Identification** — Reads title, artist, album, genre, year, track and disc numbers and duration from tags, and falls back to file and folder names. **File → Identify Tracks** reads them again for the whole library
-- **Rename Preview (read-only)** — **File → Preview Renaming** shows what the listed files would be called under a pattern such as `{track} - {title}`, and points out clashes and missing details. No files are renamed
+- **Renaming Files** — **File → Rename Files** previews new names for the listed files under a pattern such as `{track} - {title}`, points out clashes and missing details, and renames them once you confirm. Existing files are never replaced
+- **Undo Rename** — The Rename Files window can undo the last rename, even after a restart; use it again to go further back
 - **SQLite Database** — Persistent storage of your music collection across sessions
 - **Folder Scanning** — Scan a folder (and subfolders) to import music files into the library
 - **Default Folder Scan** — One-click scan of a configured default music folder
@@ -18,7 +19,7 @@ A Windows desktop application for managing and playing a local music collection,
 - **Playback** — Play, pause, and stop tracks using the Windows MCI audio engine
 - **Volume Control** — Adjust playback volume with a track bar
 - **Position Seeking** — Scrub through a track using the position track bar
-- **Light and Dark Theme** — Follows the Windows theme
+- **Light, Dark and High Contrast Themes** — Follows the Windows setting
 - **Preferences** — Configure default music folder, volume, and playback options
 
 ## Supported File Formats
@@ -58,16 +59,16 @@ dotnet run --project MusicManager
 
 ```
 MusicManager/
-├── App.xaml / App.xaml.cs           # Startup and WPF UI theme
+├── App.xaml / App.xaml.cs           # Startup and theme
 ├── MainWindow.xaml / .xaml.cs       # Main application window
 ├── PreferencesWindow.xaml / .xaml.cs # Preferences dialog
-├── RenamePreviewWindow.xaml / .xaml.cs # Read-only rename preview
+├── RenameWindow.xaml / .xaml.cs    # Previews, applies and undoes renames
 ├── NavigationNode.cs                # Entry in the library tree
 ├── MusicDatabase.cs                 # SQLite database access layer
 ├── MusicLibrary.cs                  # In-memory library with database integration
 ├── MusicScanner.cs                  # Scans folders and creates MusicTrack objects
 ├── TrackIdentifier.cs               # Reads tags, or guesses from file and folder names
-├── RenamePlanner.cs                 # Works out new file names (never renames)
+├── RenamePlanner.cs                 # Works out new file names
 ├── MusicTrack.cs                    # Track data model
 ├── AudioPlayer.cs                   # Playback via Windows MCI (winmm.dll)
 ├── AppSettings.cs                   # JSON-based settings persistence
@@ -95,11 +96,12 @@ MusicManager/
 |---------|---------|---------|
 | [Microsoft.Data.Sqlite](https://www.nuget.org/packages/Microsoft.Data.Sqlite) | 10.0.16 | SQLite database access |
 | [TagLibSharp](https://www.nuget.org/packages/TagLibSharp) | 2.3.0 | Reading tags (LGPL-2.1) |
-| [WPF-UI](https://www.nuget.org/packages/WPF-UI) | 4.3.0 | Fluent controls and theme |
+| [UILibrary.Wpf](https://github.com/fredfeldman/UILibrary) | 0.17.0 | Themed controls and message windows (GPL-3.0-or-later) |
+
+UILibrary is not on nuget.org. Its packages are in the `packages` folder, and `nuget.config` points to them, so `dotnet build` works without further setup.
 
 ## Planned Features
 
-- [ ] Renaming files from the rename preview
 - [ ] Editing tags
 - [ ] Playlist creation and management
 - [ ] Next / Previous track navigation
@@ -111,11 +113,14 @@ MusicManager/
 
 ## Known Limitations
 
-- Renaming is a preview only; music files are never changed
+- Renaming changes file names only; tags are never written and files are not moved to other folders
+- Playlists and other programs that refer to a file by its old name are not updated
 - Tags of files that exist only in the cloud (such as OneDrive) are not read, because that would download them
 - Playback uses the Windows MCI engine (`winmm.dll`) and is Windows-only
 - No queue or playlist playback; tracks must be double-clicked individually
 
 ## License
 
-This project does not yet have a license assigned. All rights reserved until further notice.
+Copyright (C) 2026 fredfeldman
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It comes WITHOUT ANY WARRANTY. The full text is in [LICENSE](LICENSE). SPDX: `GPL-3.0-or-later`.

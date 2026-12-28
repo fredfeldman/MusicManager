@@ -44,6 +44,26 @@ namespace MusicManager
             }
         }
 
+        /// <summary>
+        /// Whether a new name leaves out something that is known only from the current file name. The next
+        /// scan could not find it again.
+        /// </summary>
+        public static bool WouldLoseDetails(MusicTrack track, string newPath)
+        {
+            if (track.DetailsSource == FromTags) return false;
+
+            var before = GuessFromPath(track.FilePath, null);
+            var after = GuessFromPath(newPath, null);
+            return Loses(track.Title, before.Title, after.Title) ||
+                Loses(track.Artist, before.Artist, after.Artist) ||
+                Loses(track.Album, before.Album, after.Album) ||
+                before.TrackNumber > 0 && track.TrackNumber == before.TrackNumber && after.TrackNumber != before.TrackNumber ||
+                before.DiscNumber > 0 && track.DiscNumber == before.DiscNumber && after.DiscNumber != before.DiscNumber;
+
+            static bool Loses(string current, string before, string after) =>
+                before.Length > 0 && current == before && after != before;
+        }
+
         private static void ReadTags(MusicTrack track)
         {
             try

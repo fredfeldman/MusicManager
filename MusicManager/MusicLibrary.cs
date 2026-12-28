@@ -1,5 +1,10 @@
+using System.Diagnostics;
+
 namespace MusicManager
 {
+    /// <summary>How many files were renamed, and why the others were not.</summary>
+    public record RenameResult(int Done, IReadOnlyList<string> Failures);
+
     /// <summary>The in-memory library. Changes are saved on a background thread; call from the UI thread.</summary>
     public class MusicLibrary
     {
@@ -70,6 +75,75 @@ namespace MusicManager
 
                 return (missing, unavailable);
             });
+        }
+
+        public List<RenamedFile> GetLastRename() => database.GetLastRename();
+
+        /// <summary>Renames the files on disk. Cancelling stops between files and keeps what was done.</summary>
+        public async Task<RenameResult> RenameTracksAsync(IReadOnlyList<RenameItem> items,
+            IProgress<int> progress, CancellationToken cancellationToken)
+        {
+            // Copied here, because the tracks belong to the UI thread.
+            var moves = items.Select(i => (From: i.Track.FilePath, To: i.NewPath)).ToList();
+            var batchId = await Task.Run(database.GetNextRenameBatch);
+            return await MoveFilesAsync(moves, i => database.RenameFile(batchId, moves[i].From, moves[i].To),
+                progress, cancellationToken);
+        }
+
+        /// <summary>Gives files their previous names back. Files that could not be restored can be tried again.</summary>
+        public Task<RenameResult> UndoRenameAsync(IReadOnlyList<RenamedFile> files,
+            IProgress<int> progress, CancellationToken cancellationToken)
+        {
+            var moves = files.Select(f => (From: f.NewPath, To: f.OldPath)).ToList();
+            return MoveFilesAsync(moves, i =>
+            {
+                // Without this, a deleted file would block undoing anything before it. A missing folder may
+                // only be a disconnected drive, so that is kept.
+                if (!File.Exists(moves[i].From) && Directory.Exists(Path.GetDirectoryName(moves[i].From)))
+                {
+                    database.ForgetRename(files[i]);
+                    throw new FileNotFoundException("The file is no longer there.");
+                }
+
+                database.UndoRename(files[i]);
+            }, progress, cancellationToken);
+        }
+
+        private async Task<RenameResult> MoveFilesAsync(List<(string From, string To)> moves, Action<int> move,
+            IProgress<int> progress, CancellationToken cancellationToken)
+        {
+            var newPaths = new Dictionary<string, string>();
+            var failures = new List<string>();
+
+            await Task.Run(() =>
+            {
+                var sinceReport = Stopwatch.StartNew();
+                for (var i = 0; i < moves.Count && !cancellationToken.IsCancellationRequested; i++)
+                {
+                    try
+                    {
+                        move(i);
+                        newPaths[moves[i].From] = moves[i].To;
+                    }
+                    catch (Exception ex)
+                    {
+                        failures.Add($"{Path.GetFileName(moves[i].From)}: {ex.Message}");
+                    }
+
+                    if (sinceReport.ElapsedMilliseconds >= 100)
+                    {
+                        progress.Report(i + 1);
+                        sinceReport.Restart();
+                    }
+                }
+            });
+
+            foreach (var track in tracks)
+            {
+                if (newPaths.TryGetValue(track.FilePath, out var newPath)) track.FilePath = newPath;
+            }
+
+            return new RenameResult(newPaths.Count, failures);
         }
 
         public void UpdatePlayCount(string filePath)
