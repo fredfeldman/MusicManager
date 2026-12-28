@@ -96,7 +96,7 @@ MusicManager/
 |---------|---------|---------|
 | [Microsoft.Data.Sqlite](https://www.nuget.org/packages/Microsoft.Data.Sqlite) | 10.0.16 | SQLite database access |
 | [TagLibSharp](https://www.nuget.org/packages/TagLibSharp) | 2.3.0 | Reading tags (LGPL-2.1) |
-| UILibrary.Wpf | 0.3.0 | Themed controls and message windows (GPL-3.0-or-later) |
+| UILibrary.Wpf | 0.15.0 | Themed controls and message windows (GPL-3.0-or-later) |
 
 UILibrary is not on nuget.org. Its packages are in the `packages` folder, and `nuget.config` points to them, so `dotnet build` works without further setup.
 

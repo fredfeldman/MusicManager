@@ -5,7 +5,7 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ui:ThemeResources Theme="ModernLight" />
+                <ui:ThemeResources LightTheme="ModernLight" DarkTheme="ModernDark" HighContrastTheme="HighContrastDark" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>
