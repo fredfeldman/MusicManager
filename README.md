@@ -96,7 +96,7 @@ MusicManager/
 |---------|---------|---------|
 | [Microsoft.Data.Sqlite](https://www.nuget.org/packages/Microsoft.Data.Sqlite) | 10.0.16 | SQLite database access |
 | [TagLibSharp](https://www.nuget.org/packages/TagLibSharp) | 2.3.0 | Reading tags (LGPL-2.1) |
-| UILibrary.Wpf | 0.15.0 | Themed controls and message windows (GPL-3.0-or-later) |
+| [UILibrary.Wpf](https://github.com/fredfeldman/UILibrary) | 0.17.0 | Themed controls and message windows (GPL-3.0-or-later) |
 
 UILibrary is not on nuget.org. Its packages are in the `packages` folder, and `nuget.config` points to them, so `dotnet build` works without further setup.
 
@@ -121,4 +121,6 @@ UILibrary is not on nuget.org. Its packages are in the `packages` folder, and `n
 
 ## License
 
-This project does not yet have a license assigned. All rights reserved until further notice.
+Copyright (C) 2026 fredfeldman
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It comes WITHOUT ANY WARRANTY. The full text is in [LICENSE](LICENSE). SPDX: `GPL-3.0-or-later`.
